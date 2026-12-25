@@ -646,7 +646,7 @@ function genQuestion(kind,pick,type,zero){
     q={op:'sub',view:'bigSub',a:ans+y,b:y};
   }else q=genStory(ans,type);
   if(!q.text&&!q.story)q.text=`${B(q.a)}${q.op==='add'?'＋':'−'}${B(q.b)}＝${BLANK}`;
-  q.answer=ans;q.choices=choices;
+  q.answer=ans;q.choices=choices;q.kind=kind;
   // 式（おはなしの正解のあとにも見せる）。求補は「8−3＝5」とする
   q.expr=q.fillIn?`${q.a+q.b}−${q.a}`:`${q.a}${q.op==='add'?'＋':'−'}${q.b}`;
   q.key=q.expr; // おなじ式かどうか
@@ -845,7 +845,9 @@ function aidSVG(q,step){ // ヒント2で そえる 図。5〜10と、ふえる�
   if(q.view==='bigAdd'||q.view==='bigSub'||q.late)return lineSVG(q);
   return q.view==='pair'||q.view==='diff'?tapeSVG(q):'';
 }
+const isMix=q=>q.kind==='mixAdd'||q.kind==='mixSub'||(!q.kind&&set&&(set.kind==='mixAdd'||set.kind==='mixSub')); // まぜまぜは 図なし（こたえた あとも 出さない）
 function stageHTML(q,step,play){
+  if(isMix(q))return '<div class="stage none"></div>';
   const t=stageTrays(q,step).map(x=>play?x.map(c=>canTap(q,c)?{...c,tap:true}:c):x),two=t.length>1;
   if(!t.length)return '<div class="stage none"></div>'; // まぜまぜは まず あたまの なかで（式を おおきく 見せる。CSSの .none）
   const aid=aidSVG(q,step),cls=` s${step}${aid?' with-aid':''}`;
@@ -858,6 +860,7 @@ function stageHTML(q,step,play){
 }
 function hintText(q,step){
   const {a,b,answer:n}=q;
+  if(isMix(q))return step===1?(n?'あたまの なかで かぞえて みよう':'ひとつも ないかな'):(n===0?'ひとつも ないから 0':q.op==='add'?`${a}から ${b}こ すすむと ${n}だよ`:`${a}から ${b}こ もどると ${n}だよ`);
   if(step===1)switch(q.view){
     case'fill':return 'きいろい ますを かぞえて みよう';
     case'left':return `${a}から ${b}こ とるよ。${n?'のこりは いくつかな':'のこって いるかな'}`;
@@ -878,7 +881,7 @@ function hintLead(q,v){
   if(seenIn(q).includes(v)&&!seenIn(q).includes(q.answer))return 'みえている かずじゃ ないよ。';
   return (v>q.answer?'すこし おおきいよ。':'すこし ちいさいよ。')+(Math.abs(v-q.answer)===1?'あと すこし！':'');
 }
-const hintHTML=(q,v,step)=>`<span>${hintLead(q,v)}</span><span>${hintText(q,step)}</span>${step===1&&q.answer&&handsOn()?'<span>おして みよう</span>':''}`;
+const hintHTML=(q,v,step)=>`<span>${hintLead(q,v)}</span><span>${hintText(q,step)}</span>${step===1&&q.answer&&handsOn()&&!isMix(q)?'<span>おして みよう</span>':''}`;
 /* 半具体物を じぶんで うごかす。こたえの 選択肢・記録には さわらない */
 // 2かい まちがえたとき、または すぐ まえの もんだいに つづけて まちがえたとき
 const handsOn=()=>set.misses>=2||(set.misses>0&&set.pos>0&&!set.filled[set.queue[set.pos-1]]);
@@ -1237,7 +1240,7 @@ function showAdult(){
     <section><h2>遊び方</h2>
     <ul><li>1回10問です。初めの答えで正解すると、ますに玉が入ります。</li>
     <li>間違えるとヒントが2段階で出ます。間違えた問題は、最後にやり直してますを埋められます。</li>
-    <li>10のますと毛糸玉で、数を目で見て考えます。2回目のヒントでは、数直線（くりあがり・くりさがり・まぜまぜ）やテープ図（あわせて・くらべる）も出ます。</li>
+    <li>10のますと毛糸玉で、数を目で見て考えます。2回目のヒントでは、数直線（くりあがり・くりさがり）やテープ図（あわせて・くらべる）も出ます。「まぜまぜ」は図を出さず、あたまの中で考えます。</li>
     <li>はじめの1問と、間違いが続いたときは、玉やますをタップして、入れたり数えたりできます。タップしても、答えは自動では入りません。</li>
     <li>途中でやめても、ホームの「つづける」から再開できます。</li>
     <li>解けた問題の数が増えると、子猫の「すがた」が変わります（10・30・60・100・150・250・400・650・1000こで、全10種類。抽選はありません）。あわせて、種類の条件もあります。あわせて・とる・まぜまぜ・くりあがり・くりさがり・おはなしの6種類のうち、姿ごとに決まった種類数（2〜6種類）を、それぞれ決まった数だけ解くことが条件です。1種類だけをくりかえしても、すべての姿は集まりません。ホームとねこずかんに、たりない種類が「○○も とこうね」と出ます。名前は姿の見た目どおりです（しろねこ、くろねこなど）。ホームに「もんだい ○こ とけた」「つぎの すがたまで あと ○こ」が出ます。増えたすがたは「ねこずかん」でいつでもえらべます。やり直しで解き直した分は、数には かぞえません。</li>
